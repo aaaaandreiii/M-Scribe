@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+models/
+output/
+benchmarks/
+.env
+installed-versions.txt
+
+.studio-state/

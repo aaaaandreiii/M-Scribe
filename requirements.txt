@@ -1,0 +1,13 @@
+# Install on native arm64 Python 3.12 in a fresh virtual environment.
+# Resolve on the target Mac, then save pip freeze; this is not a tested lockfile.
+mlx-whisper
+mlx-audio
+mlx-lm
+pyannote.audio>=4,<5
+silero-vad
+onnxruntime
+huggingface_hub>=0.34
+numpy
+scipy
+soundfile
+praat-parselmouth

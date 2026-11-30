@@ -1,0 +1,9 @@
+Local Transcript Studio v0.2.0 patch validation
+19 unittest cases: PASS (14 original and 5 new supervisor tests)
+Python compile: PASS
+JavaScript syntax (node --check): PASS
+Local HTTP integration with digital silence: PASS
+Supplied checkpoint replay: PASS; 259/731 verification requests loaded, next request reached model initialization sentinel. No ML inference.
+Chromium end-to-end automation: BLOCKED by environment policy (ERR_BLOCKED_BY_ADMINISTRATOR).
+Apple Silicon MLX/Metal, Safari and real recording endurance: NOT TESTED.
+See PATCH_NOTES.md for remaining limitations.
