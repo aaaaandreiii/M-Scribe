@@ -1,14 +1,46 @@
-# Interfaces, CLI & Data Contracts
+# Interfaces, HTTP API, CLI & Data Contracts
 
-Local Transcript Studio does **not** expose a public REST API, OpenAPI/Swagger server, or authentication-gated endpoints. Instead, it exposes:
-1. A **Command-Line Interface** (`transcribe.py`, `setup_models.py`, `benchmark.py`)
-2. A **Local Gradio Web UI** (`app.py` on `127.0.0.1:7860`)
+Local Transcript Studio exposes:
+1. A **Local HTTP API** (`app.py` on `http://127.0.0.1:7860`) serving the `web/` frontend
+2. A **Command-Line Interface** (`transcribe.py`, `setup_models.py`, `benchmark.py`)
 3. **Internal Worker Subprocess IPC** (`studio/worker.py`)
 4. **Structured JSON Output Schemas** (`transcript.json`, `quality_report.json`, `manual_corrections.json`)
 
+There is no public/external API, Swagger/OpenAPI spec, or multi-user authentication.
+
 ---
 
-## 1. CLI Reference (`transcribe.py`)
+## 1. Local HTTP API (`app.py`)
+
+All requests must satisfy `Host == "127.0.0.1:7860"`, `Origin == "http://127.0.0.1:7860"` (if present), and `Sec-Fetch-Site` in `("same-origin", "none")`. All `POST` requests additionally require the `X-Studio-Token` header matching the per-process token returned by `GET /api/init`. Errors return HTTP `400` (`{"error": "..."}`), `403`, `404`, or `416`.
+
+### `GET` Endpoints
+
+| Endpoint | Query Params | Response | Notes |
+| :--- | :--- | :--- | :--- |
+| `/`, `/app.js`, `/style.css` | — | Static asset | Served from `web/` with strict CSP and `Cache-Control: no-store`. |
+| `/api/init` | — | `{"token", "defaults"}` | Returns CSRF/mutation token and saved `preferences.json` (or `DEFAULTS`). |
+| `/api/status` | — | Supervisor snapshot JSON | `state`, `stage`, `completed`, `total`, `job`, `alive`, `core_ready`, `error`, etc. |
+| `/api/jobs` | — | Array of job summaries | Up to 100 recent directories in `output/` sorted by `mtime` descending. |
+| `/api/transcript` | `job`, `q`, `speaker`, `review` (`1`), `offset` | `{"rows", "total", "speakers", "name", "review_count"}` | Paginated (`80` rows per page), merged with `manual_corrections.json`. |
+| `/api/insights` | `job` | `{"speaker_count", "speaker_seconds", "review_turns", "optional_stage_status", "note", "uncovered_speech"}` | Summary from `transcript.json['review']`. |
+| `/api/audio` | `job` | `audio/wav` (`200` or `206 Partial Content`) | Supports `Range: bytes=start-end` for seeking. |
+| `/api/export` | `job`, `file` | File download (`Content-Disposition: attachment`) | Accepts allowlisted `FILES` or `corrected.txt` (generated on-the-fly). |
+
+### `POST` Endpoints (Require `X-Studio-Token`)
+
+| Endpoint | Payload / Headers | Response | Notes |
+| :--- | :--- | :--- | :--- |
+| `/api/upload` | Raw binary body; `Content-Length` (`<= 20 GiB`), `X-Filename` | `{"source", "name"}` | Streams upload to `.studio-state/recordings/<hex>/<name>`. |
+| `/api/start` | `{"source": "<path>", "settings": {...}}` | Supervisor snapshot | Validates path, FFmpeg, disk space (`>= 256 MiB`), and starts job. |
+| `/api/pause` | `{}` | Supervisor snapshot | Sends `SIGINT` to active `transcribe.py` process group. |
+| `/api/resume` | `{}` | Supervisor snapshot | Resumes `paused`, `failed`, or `interrupted` job with saved settings. |
+| `/api/preferences` | Settings JSON object | Validated settings JSON | Persists defaults to `.studio-state/preferences.json`. |
+| `/api/edit` | `{"job", "id", "speaker", "text", "previous"?}` | `{"saved": true}` | Validates turn ID, lengths (`speaker <= 300`, `text <= 50000`), and optional `previous` optimistic lock. |
+
+---
+
+## 2. CLI Reference (`transcribe.py`)
 
 ```bash
 python transcribe.py [INPUT] [OPTIONS]
@@ -41,18 +73,6 @@ python transcribe.py [INPUT] [OPTIONS]
 
 ---
 
-## 2. Local Gradio UI (`app.py`)
-
-- **Binding:** `127.0.0.1:7860`, `share=False`, `analytics_enabled=False`, `enable_monitoring=False`, `default_concurrency_limit=1`.
-- **Authentication & Rate Limits:** None. Single-user localhost tool protected by `offline(loopback=True)` and a `threading.Lock` preventing concurrent jobs (`"A job is already running."`).
-- **Callbacks:**
-  - `process(...)`: Streams `stdout`/`stderr` (last 250 lines) from `transcribe.py` and extracts `JOB_DIR=<path>`.
-  - `stop()`: Sends `SIGINT` to the active `transcribe.py` subprocess for graceful checkpoint-preserving cancellation.
-  - `review(path)`: Loads `transcript.json`, `transcript.enriched.txt`, and any existing `manual_corrections.json` into the editable Gradio `Dataframe`.
-  - `save_edits(path, table)`: Validates all turn IDs, then writes `manual_corrections.json` and `transcript.corrected.txt`.
-
----
-
 ## 3. Worker Subprocess Contract (`studio/worker.py`)
 
 Invoked internally by `studio/pipeline.py`:
@@ -62,7 +82,7 @@ python -m studio.worker <stage> <config_json_path> <output_json_path>
 ```
 
 - **Valid `<stage>` values:** `vad`, `diar`, `asr`, `verify`, `prosody`, `events`, `emotion`, `context`.
-- **Execution:** Calls `offline()` before importing ML frameworks, reads `<config_json_path>`, runs `STAGES[stage](config)`, writes `<output_json_path>` atomically, and prints `Worker peak RSS: <N> MiB (not total unified-memory use)`.
+- **Execution:** Starts a daemon parent-exit watcher thread (`watch_parent`), calls `offline()` before importing ML frameworks, runs `STAGES[stage](config)`, writes `<output_json_path>` atomically, and prints `Worker peak RSS: <N> MiB (not total unified-memory use)`.
 
 ---
 
@@ -81,7 +101,7 @@ python -m studio.worker <stage> <config_json_path> <output_json_path>
     "optional_stage_status": {"prosody": "done", "events": "model_not_prepared"},
     "elapsed_seconds_current_run": 124.5,
     "audio_policy": "first audio stream, mono mix; original untouched",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "turns": [
     {

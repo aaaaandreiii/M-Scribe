@@ -4,7 +4,9 @@
 
 ## 1. Automated Test Breakdown
 
-Tests live in `tests/test_studio.py` (`unittest.TestCase` class `LogicTests`) and cover pure orchestration, timestamp/speaker logic, atomic I/O, network isolation, benchmark scoring, and end-to-end silence resume. **No ML model inference is executed by the unit test suite.**
+Tests live in `tests/test_studio.py` (`LogicTests`, 14 tests) and `tests/test_supervisor.py` (`SupervisorTests`, 5 tests). They cover pure orchestration, timestamp/speaker logic, atomic I/O, network isolation, benchmark scoring, silence resume, and supervisor lifecycle. **No ML model inference is executed by the unit test suite.**
+
+### `tests/test_studio.py` (14 Tests)
 
 | Test Method | Category | What It Verifies |
 | :--- | :--- | :--- |
@@ -23,17 +25,33 @@ Tests live in `tests/test_studio.py` (`unittest.TestCase` class `LogicTests`) an
 | `test_network_guard` | Integration | `offline()` raises `PermissionError` on `socket.create_connection` in a subprocess. |
 | `test_silence_pipeline_resume` | End-to-End | Runs `transcribe.py` twice on a 1-second silent WAV (requires `ffmpeg`), verifying `Resumed vad` and empty turns. |
 
-### Observed Test Results
+### `tests/test_supervisor.py` (5 Tests)
 
-- **Recorded Baseline (`TEST_RESULTS.txt`):** `Ran 14 tests in 5.703s — OK`. GUI startup verified (`HTTP 200` on `127.0.0.1:7860` with Gradio `6.5.1` on Linux; no ML inference run).
-- **Current Environment Check (without `.venv` / `scipy`):** Running `python3 -m unittest discover -s tests -v` passed 12/14 tests and errored on `test_metrics_permutation` and `test_metrics_missed` with `ModuleNotFoundError: No module named 'scipy'`. Install `requirements.txt` in `.venv` before running the full suite.
+| Test Method | Category | What It Verifies |
+| :--- | :--- | :--- |
+| `test_progress_persistence` | Unit | Parses `Progress 259/731` and persists state across `Supervisor` reload. |
+| `test_pause_resume` | Unit | Rejects concurrent `start()`, transitions through `paused` on `pause()`, and completes on `resume()`. |
+| `test_interrupted_restart` | Unit | Marks leftover `running` state in `job.json` as `interrupted` on startup. |
+| `test_invalid_settings` | Unit | Rejects `maximum` mode when `verify_backend` equals `backend`. |
+| `test_bounded_retry` | Unit | Retries once (`attempt == 1`) on `failed (exit -9)` before settling on `failed`. |
+
+### Observed Validation Results
+
+- **Unit Test Suite (`.venv/bin/python -m unittest discover -s tests -v`):** `Ran 19 tests in 2.866s — OK`.
+- **Recorded `v0.2.0` Patch Validation (`TEST_RESULTS.txt` & `PATCH_NOTES.md`):**
+  - 19 unittest cases: **PASS**
+  - Python compile & JavaScript syntax (`node --check`): **PASS**
+  - Local HTTP integration with digital silence (static UI, upload, start, status, completion, transcript, byte-range audio, history, cross-origin rejection): **PASS**
+  - Supplied checkpoint archive replay: **PASS** (`259/731` verification requests loaded; next unfinished request reached model initialization sentinel; no ML inference)
+  - Chromium end-to-end automation: **BLOCKED** by environment policy (`ERR_BLOCKED_BY_ADMINISTRATOR`)
+  - Apple Silicon MLX/Metal, Safari appearance, and real recording endurance: **NOT TESTED**
 
 ---
 
 ## 2. Code Coverage & Load Testing
 
 - **Code Coverage:** No coverage tool (e.g., `coverage.py`) is currently configured or reported.
-- **Load / Frontend Benchmarks:** Not applicable. `app.py` is a single-user localhost Gradio app (`default_concurrency_limit=1`); no k6 or Lighthouse benchmarks exist.
+- **Load / Frontend Benchmarks:** Not applicable. `app.py` is a single-user localhost server; no k6 or Lighthouse benchmarks exist.
 
 ---
 

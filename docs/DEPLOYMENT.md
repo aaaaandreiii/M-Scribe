@@ -8,7 +8,7 @@
 
 - **Hardware:** Apple Silicon Mac (targeted at M4, 16 GB unified memory).
 - **Architecture:** Native `arm64` (`uname -m` must report `arm64`, not `x86_64`/Rosetta).
-- **Disk Space:** 30–50 GB free local SSD space (planning allowance for models, `audio.wav` working copies, and checkpoints).
+- **Disk Space:** 30–50 GB free local SSD space (planning allowance for models, `audio.wav` working copies, `.studio-state/`, and checkpoints).
 - **System Dependencies:** `ffmpeg` and `python@3.12` via Homebrew.
 
 ---
@@ -27,7 +27,7 @@ python transcribe.py --doctor
 ```
 
 > [!NOTE]
-> `requirements.txt` is **not** a tested lockfile. Do not install these packages into an existing WhisperX environment. Pyannote 4 requires compatible PyTorch/TorchCodec and FFmpeg versions.
+> `requirements.txt` is **not** a tested lockfile. Do not install these packages into an existing WhisperX environment. Gradio is no longer required as of `v0.2.0` (`app.py` uses Python's standard library). Pyannote 4 requires compatible PyTorch/TorchCodec and FFmpeg versions.
 
 ### Optional Experimental Dependencies
 
@@ -66,8 +66,9 @@ python -m pip freeze > installed-versions.txt
 
 ---
 
-## 5. Runtime Execution & Diagnostics
+## 5. Runtime Execution & Resuming Legacy Jobs
 
 - **Inventory Check:** `python transcribe.py --doctor` prints platform, architecture, Python version, FFmpeg path, free disk GB, installed package versions, and `.studio-model.json` revisions.
 - **CLI Execution:** Disconnect network/VPN, keep `output/` outside cloud-synced folders, and run `python transcribe.py <file>`.
-- **Local GUI:** Run `python app.py` and open `http://127.0.0.1:7860` in a local browser.
+- **Local Web Studio:** Run `python app.py` and open `http://127.0.0.1:7860`. Keep the terminal open while jobs run; pause before stopping the server.
+- **Resuming v0.1.0 Checkpoints:** `studio/pipeline.py` intentionally pins stage cache signatures to `'0.1.0'` so existing checkpoints resume without recomputation when using **Use existing local file path** with the same original path, output directory, model revisions, and settings (do not use `--restart`). Note that moving the repository or recordings to a different absolute path (e.g., an external SSD) may change path-dependent settings or require pointing to the new file path.

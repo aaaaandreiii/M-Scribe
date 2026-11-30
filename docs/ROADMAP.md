@@ -1,27 +1,25 @@
 # Project Roadmap
 
-**Local Transcript Studio** is currently at `v0.1.0` (implementation preview). The roadmap is divided into immediate validation/hardening milestones and longer-term architectural enhancements.
+**Local Transcript Studio** is currently at `v0.2.0` (recovery & local web UI release). The roadmap is divided into immediate validation/hardening milestones and longer-term architectural enhancements.
 
 ---
 
-## Phase 1: Short-Term Validation & Acceptance (v0.1.x)
-
-Based on the acceptance criteria in the project's root `README.md`:
+## Phase 1: Short-Term Validation & Acceptance (`v0.2.x`)
 
 1. **macOS Apple Silicon Environment Lock:** Resolve `requirements.txt` on native `arm64` Python 3.12, capture a verified `installed-versions.txt` lockfile, and validate `requirements-experimental.txt` isolation.
 2. **Offline Smoke & Network-Denied Testing:** Execute 1–2 minute real Taglish clips in `fast` mode with Wi-Fi/Ethernet disconnected to verify Silero VAD, Pyannote 4, Whisper MLX, and MOSS 8-bit end-to-end.
 3. **Private Taglish Benchmarking:** Run `benchmark.py` on representative Zoom, noisy phone, multi-speaker, overlap, and noise-only excerpts against manually labeled references and any legacy WhisperX baseline.
-4. **3-Hour Endurance & Resume Validation:** Test 1-hour and 3-hour recordings on 16 GB M4 hardware, verifying `Ctrl+C` / GUI cancellation, checkpoint resumption, chunk boundary quality, and Pyannote CPU vs. MPS stability.
-5. **GUI & Optional Stage QA:** Verify Gradio playback, manual correction saving, and `transcript.html` behavior across macOS browsers, plus optional `prosody`, `events`, `emotion`, and `context` stages.
+4. **3-Hour Endurance & Recovery Validation:** Test 1-hour and 3-hour recordings on 16 GB M4 hardware, verifying supervisor pause/resume, bounded worker retry, chunk boundary quality, and Pyannote CPU vs. MPS stability.
+5. **Browser & Safari QA:** Verify `web/` UI interactions, byte-range audio seeking, auto-save/undo, and `transcript.html` in Safari and Chrome on macOS, plus optional `prosody`, `events`, `emotion`, and `context` stages.
 
 ---
 
 ## Phase 2: Medium-Term Quality & UX Improvements
 
-- **Correction Export Propagation:** Optionally regenerate `transcript.srt`, `transcript.vtt`, and `transcript.html` from `manual_corrections.json`.
+- **Correction Export Propagation:** Regenerate `transcript.srt`, `transcript.vtt`, and `transcript.html` from `manual_corrections.json`, plus global speaker rename and persistent undo history in the Web UI.
+- **Cached Paginated Reader & Batch UI:** Cache parsed `transcript.json` in `app.py` for faster pagination/search, and surface batch/queue management and per-stage retry in the Web UI.
 - **Multi-Track Ingestion:** Support ingesting separate per-participant audio tracks (e.g., Zoom individual recordings) to eliminate speaker confusion and overlap degradation when separate tracks are available.
 - **Language-Aware Forced Alignment:** Evaluate optional forced alignment for Taglish segments where native word timestamps are missing (MOSS/Qwen) or drift.
-- **Automated Test Expansion:** Add mocked/fixture-based tests for `studio/worker.py` stage wrappers and `app.py` Gradio callbacks, plus code coverage reporting.
 
 ---
 
