@@ -6,5 +6,7 @@ output/
 benchmarks/
 .env
 installed-versions.txt
-
 .studio-state/
+.cache/
+.tmp/
+.DS_Store
