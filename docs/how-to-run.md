@@ -10,7 +10,7 @@
 
 1. Go to the project folder:
    ```bash
-   cd "/path/to/Meeting-Transcription"
+   cd "/path/to/M-Scribe"
    ```
 
 2. Activate the virtual environment:

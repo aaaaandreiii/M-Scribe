@@ -52,6 +52,6 @@ Before loading ML frameworks or running transcription, `transcribe.py`, `studio/
 ## 4. Vulnerability Disclosure Policy
 
 If you discover a security issue (e.g., an offline guard bypass, path traversal in `app.py`, or XSS in `web/` / `transcript.html`):
-1. **Do not** open a public issue at `https://github.com/aaaaandreiii/Meeting-Transcription` with exploit details or sensitive recordings.
+1. **Do not** open a public issue at `https://github.com/aaaaandreiii/M-Scribe` with exploit details or sensitive recordings.
 2. Report the vulnerability privately to the repository maintainer with reproduction steps, affected file/line references, and impact assessment.
 3. Allow reasonable time for remediation before public disclosure.
