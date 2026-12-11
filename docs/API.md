@@ -20,10 +20,10 @@ All requests must satisfy `Host == "127.0.0.1:7860"`, `Origin == "http://127.0.0
 | :--- | :--- | :--- | :--- |
 | `/`, `/app.js`, `/style.css` | — | Static asset | Served from `web/` with strict CSP and `Cache-Control: no-store`. |
 | `/api/init` | — | `{"token", "defaults"}` | Returns CSRF/mutation token and saved `preferences.json` (or `DEFAULTS`). |
-| `/api/status` | — | Supervisor snapshot JSON | `state`, `stage`, `completed`, `total`, `job`, `alive`, `core_ready`, `error`, etc. |
+| `/api/status` | Optional `job` | Supervisor snapshot JSON | With `job`, includes the current `transcript_revision` for that recording. |
 | `/api/jobs` | — | Array of job summaries | Up to 100 recent directories in `output/` sorted by `mtime` descending. |
-| `/api/transcript` | `job`, `q`, `speaker`, `review` (`1`), `offset` | `{"rows", "total", "speakers", "name", "review_count"}` | Paginated (`80` rows per page), merged with `manual_corrections.json`. |
-| `/api/insights` | `job` | `{"speaker_count", "speaker_seconds", "review_turns", "optional_stage_status", "note", "uncovered_speech"}` | Summary from `transcript.json['review']`. |
+| `/api/transcript` | `job`, `q`, `speaker`, `review` (`1`), `offset` | Recording metadata, revision, speaker filters, and paginated turns | 80 turns per page. The displayed text and speaker include manual corrections. Saved cleaned wording, voice cues, possible expressions, and verification alternatives accompany each turn when available. |
+| `/api/insights` | `job`, optional `section` and `offset` | Recording and speaker totals, review counts, analysis status, and revision | Omit `section` for the summary and full gap list. Use `events`, `observations`, or `gaps` for lists of up to 20 items per page. Observation references include the turn ID, playback time, and transcript page offset. |
 | `/api/audio` | `job` | `audio/wav` (`200` or `206 Partial Content`) | Supports `Range: bytes=start-end` for seeking. |
 | `/api/export` | `job`, `file` | File download (`Content-Disposition: attachment`) | Accepts allowlisted `FILES` or `corrected.txt` (generated on-the-fly). |
 

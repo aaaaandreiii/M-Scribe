@@ -4,6 +4,7 @@ import http.server, pathlib, json, urllib.parse as url, secrets, shutil, threadi
 from studio.common import ROOT, offline, read, write
 from studio.supervisor import Supervisor, DEFAULTS, settings
 from studio.logic import stamp
+from studio import reader
 
 HOST='127.0.0.1:7860'
 TOKEN=secrets.token_urlsafe(32)
@@ -21,8 +22,9 @@ def job(name):
 def corrections(p):
     f=p/'manual_corrections.json'; return {r['id']:r for r in read(f)} if f.exists() else {}
 
-def rows(p):
-    data=read(p/'transcript.json'); edits=corrections(p)
+def rows(p, data=None):
+    if data is None: data=read(p/'transcript.json')
+    edits=corrections(p)
     return [{**r,**{k:v for k,v in edits.get(r['id'],{}).items() if k in ('speaker','text')}} for r in data['turns']]
 
 def save(p, item):
@@ -82,7 +84,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if u.path in ('/','/app.js','/style.css'):
                 self.file(WEB/('index.html' if u.path=='/' else u.path[1:])); return
             if u.path=='/api/init': self.reply(dict(token=TOKEN,defaults=read(SUP.store/'preferences.json') if (SUP.store/'preferences.json').exists() else DEFAULTS)); return
-            if u.path=='/api/status': self.reply(SUP.snapshot()); return
+            if u.path=='/api/status':
+                status=SUP.snapshot()
+                if get('job'):
+                    try: status['transcript_revision']=reader.revision((job(get('job'))/'transcript.json').stat())
+                    except (ValueError, FileNotFoundError): status['transcript_revision']=None
+                self.reply(status); return
             if u.path=='/api/jobs': self.reply(recent()); return
             if u.path not in ('/api/transcript','/api/insights','/api/audio','/api/export'): self.send_error(404); return
             p=job(get('job'))
@@ -93,9 +100,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     text='\n'.join(f"[{stamp(r['start'])}–{stamp(r['end'])}] {r['speaker']}: {r['text']}" for r in rows(p))+'\n'; b=text.encode(); self.send_response(200); self.headers_common(); self.send_header('Content-Type','text/plain; charset=utf-8'); self.send_header('Content-Disposition','attachment; filename="transcript.corrected.txt"'); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
                 if name not in FILES: raise ValueError('Invalid export')
                 self.file(p/name,True); return
+            data, revision=reader.snapshot(p/'transcript.json')
+            offset=max(0,int(get('offset','0')))
             if u.path=='/api/insights':
-                data=read(p/'transcript.json'); report=data['review']; self.reply({k:report.get(k) for k in ('speaker_count','speaker_seconds','review_turns','optional_stage_status','note','uncovered_speech')}); return
-            data=read(p/'transcript.json'); rr=rows(p); query=get('q').casefold(); speaker=get('speaker'); review=get('review')=='1'; speakers=sorted({r['speaker'] for r in rr}); rr=[r for r in rr if (not query or query in (r['speaker']+' '+r['text']).casefold()) and (not speaker or r['speaker']==speaker) and (not review or r.get('flags'))]; offset=max(0,int(get('offset','0'))); self.reply(dict(rows=[{k:r.get(k) for k in ('id','start','end','speaker','text','flags')} for r in rr[offset:80+offset]],total=len(rr),speakers=speakers,name=data['metadata']['source_name'],review_count=data['review']['review_turns'])); return
+                result=reader.insights(data,get('section'),offset)
+            else:
+                result=reader.transcript(data,rows(p,data),get('q').casefold(),get('speaker'),get('review')=='1',offset)
+            self.reply(dict(result,revision=revision))
         except (BrokenPipeError,ConnectionResetError): return
         except (ValueError, OSError, KeyError, TypeError) as e: self.reply({'error':str(e)},400)
     def do_POST(self):
